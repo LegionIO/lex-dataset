@@ -14,5 +14,5 @@ group :development do
   gem 'rubocop', '~> 1.0'
   gem 'rubocop-legion', '~> 0.1'
   gem 'sequel', '~> 5.0'
-  gem 'sqlite3'
+  gem 'sqlite3', force_ruby_platform: true
 end

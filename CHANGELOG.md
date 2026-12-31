@@ -10,6 +10,7 @@
 - Use the native optional LLM helper and validated structured rows while preserving schema guidance, caller identity and model selection.
 
 ### Fixed
+- Build the development SQLite extension for the selected Ruby instead of loading an incompatible prebuilt preview ABI.
 - Return lookup errors when exporting a missing dataset instead of writing an empty successful export.
 - Reject non-array JSON imports instead of silently importing an empty dataset.
 
