@@ -2,103 +2,58 @@
 
 require 'bundler/setup'
 require 'rspec'
-require 'sequel'
-require 'json'
 require 'tmpdir'
 require 'fileutils'
-require 'legion/logging'
-require 'legion/settings'
-require 'legion/cache/helper'
-require 'legion/crypt/helper'
-require 'legion/data/helper'
-require 'legion/json/helper'
-require 'legion/transport/helper'
 
-DB = Sequel.sqlite
+DATASET_SPEC_HOME = Dir.mktmpdir('lex-dataset-spec-')
+DATASET_ORIGINAL_HOME = Dir.home
+DATASET_ORIGINAL_DNS_BOOTSTRAP = ENV.fetch('LEGION_DNS_BOOTSTRAP', nil)
+DATASET_ORIGINAL_MODE = ENV.fetch('LEGION_MODE', nil)
+ENV['HOME'] = DATASET_SPEC_HOME
+ENV['LEGION_DNS_BOOTSTRAP'] = 'false'
+ENV['LEGION_MODE'] = 'infra'
 
-DB.create_table(:datasets) do
-  primary_key :id
-  String :name, null: false, unique: true, size: 255
-  String :description, text: true
-  DateTime :created_at
+Dir.chdir(DATASET_SPEC_HOME) do
+  require 'legion/logging'
+  require 'legion/settings'
+  Legion::Logging.setup(level: 'fatal', log_file: File.join(DATASET_SPEC_HOME, 'spec.log'))
+  Legion::Settings.load(config_dir: DATASET_SPEC_HOME)
+  require 'legion/data'
+  require 'legion/json'
+  require 'legion/extensions/dataset'
+
+  Legion::Settings.loader.settings[:data] = Legion::Data::Settings.default
+  Legion::Settings[:data][:adapter] = 'sqlite'
+  Legion::Settings[:data][:creds] = { database: File.join(DATASET_SPEC_HOME, 'dataset.sqlite3') }
+  Legion::Settings[:data][:dev_mode] = true
+  Legion::Settings[:data][:dev_fallback] = false
+  Legion::Settings[:data][:local][:enabled] = false
+  Legion::Settings[:data][:cache][:auto_enable] = false
+  Legion::Data.setup_global
+  Legion::Extensions::Dataset::Data.build
 end
-
-DB.create_table(:dataset_versions) do
-  primary_key :id
-  foreign_key :dataset_id, :datasets, null: false
-  Integer :version, null: false
-  Integer :row_count, default: 0
-  String :content_hash, size: 64
-  DateTime :created_at
-end
-
-DB.create_table(:dataset_rows) do
-  primary_key :id
-  foreign_key :version_id, :dataset_versions, null: false
-  Integer :row_index, null: false
-  String :input, text: true, null: false
-  String :expected_output, text: true
-  String :metadata, text: true
-end
-
-DB.create_table(:experiments) do
-  primary_key :id
-  String :name, null: false, size: 255
-  foreign_key :dataset_version_id, :dataset_versions, null: false
-  String :eval_config, text: true
-  String :status, default: 'pending', size: 20
-  String :summary, text: true
-  DateTime :created_at
-  DateTime :completed_at
-end
-
-DB.create_table(:experiment_results) do
-  primary_key :id
-  foreign_key :experiment_id, :experiments, null: false
-  Integer :row_index, null: false
-  String :output, text: true
-  String :eval_scores, text: true
-  Integer :latency_ms
-  TrueClass :passed
-end
-
-module Legion
-  module Extensions
-    module Helpers
-      module Lex
-        include Legion::Logging::Helper
-        include Legion::Settings::Helper
-        include Legion::Cache::Helper
-        include Legion::Crypt::Helper
-        include Legion::Data::Helper
-        include Legion::JSON::Helper
-        include Legion::Transport::Helper
-      end
-    end
-
-    module Core; end
-  end
-end
-
-require 'legion/extensions/dataset'
 
 RSpec.configure do |config|
   config.expect_with :rspec do |expectations|
     expectations.include_chain_clauses_in_custom_matcher_descriptions = true
   end
-
   config.mock_with :rspec do |mocks|
     mocks.verify_partial_doubles = true
   end
-
-  config.before(:each) do
-    DB[:experiment_results].delete
-    DB[:experiments].delete
-    DB[:dataset_rows].delete
-    DB[:dataset_versions].delete
-    DB[:datasets].delete
+  config.before do
+    Legion::Extensions::Dataset::Data::Model::ExperimentResult.dataset.delete
+    Legion::Extensions::Dataset::Data::Model::Experiment.dataset.delete
+    Legion::Extensions::Dataset::Data::Model::DatasetRow.dataset.delete
+    Legion::Extensions::Dataset::Data::Model::DatasetVersion.dataset.delete
+    Legion::Extensions::Dataset::Data::Model::Dataset.dataset.delete
   end
-
+  config.after(:suite) do
+    Legion::Data.shutdown
+    ENV['HOME'] = DATASET_ORIGINAL_HOME
+    ENV['LEGION_DNS_BOOTSTRAP'] = DATASET_ORIGINAL_DNS_BOOTSTRAP
+    ENV['LEGION_MODE'] = DATASET_ORIGINAL_MODE
+    FileUtils.remove_entry(DATASET_SPEC_HOME)
+  end
   config.shared_context_metadata_behavior = :apply_to_host_groups
   config.order = :random
   Kernel.srand config.seed

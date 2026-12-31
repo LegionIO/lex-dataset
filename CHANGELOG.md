@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.7] - 2026-12-31
+
+### Changed
+- Move shared dataset and experiment persistence into native named Data models and the extension's five-table migration.
+- Require explicit Data owner initialization; retain legacy `db:` only for the exact active store.
+- Preserve optional externally populated trace sampling through a named read-only model, with explicit unavailable-source results.
+- Keep dataset operations local, move implementation helpers outside runner discovery, and add metadata-only operation logging.
+- Use the native optional LLM helper and validated structured rows while preserving schema guidance, caller identity and model selection.
+
+### Fixed
+- Return lookup errors when exporting a missing dataset instead of writing an empty successful export.
+- Reject non-array JSON imports instead of silently importing an empty dataset.
+
 ## [0.2.6] - 2026-03-30
 
 ### Changed

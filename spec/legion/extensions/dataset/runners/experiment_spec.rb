@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Legion::Extensions::Dataset::Runners::Experiment do
-  let(:client) { Legion::Extensions::Dataset::Client.new(db: DB) }
+  let(:client) { Legion::Extensions::Dataset::Client.new }
 
   before do
     client.create_dataset(
