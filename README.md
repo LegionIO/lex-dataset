@@ -8,7 +8,7 @@ Named datasets, stored rows, file import/export and evaluator experiments for Le
 gem 'lex-dataset'
 ```
 
-Requires Ruby 3.4+ and `legion-data` 1.11.24+. Dataset and experiment records use the configured **shared Data store**. The application owns Data setup and shutdown; requiring this gem or constructing a client never opens a database, migrates tables or rebinds models.
+Requires Ruby 3.4+ and `legion-data` 1.11.26+. Dataset and experiment records use the configured **shared Data store**. The application owns Data setup and shutdown; requiring this gem or constructing a client never opens a database, migrates tables or rebinds models.
 
 During explicitly selected extension deployment, the normal framework data build runs `Legion::Extensions::Dataset::Data.build`. Its native migration owns `datasets`, `dataset_versions`, `dataset_rows`, `experiments` and `experiment_results`. Existing compatible tables and row IDs are retained. An incompatible existing schema fails with reconciliation guidance. The migration has no destructive rollback.
 
@@ -19,11 +19,18 @@ require 'legion/data'
 require 'legion/extensions/dataset'
 
 # After the application's ordinary configured Data setup:
-root = Gem::Specification.find_by_name('lex-dataset').full_gem_path
-Legion::Data::Models.load_extension(
-  path: File.join(root, 'lib/legion/extensions/dataset/data/models'),
-  namespace: 'Legion::Extensions::Dataset::Data::Model'
-)
+require 'legion/extensions/dataset/data/models/dataset'
+require 'legion/extensions/dataset/data/models/dataset_version'
+require 'legion/extensions/dataset/data/models/dataset_row'
+require 'legion/extensions/dataset/data/models/experiment'
+require 'legion/extensions/dataset/data/models/experiment_result'
+[
+  Legion::Extensions::Dataset::Data::Model::Dataset,
+  Legion::Extensions::Dataset::Data::Model::DatasetVersion,
+  Legion::Extensions::Dataset::Data::Model::DatasetRow,
+  Legion::Extensions::Dataset::Data::Model::Experiment,
+  Legion::Extensions::Dataset::Data::Model::ExperimentResult
+].each { |model| Legion::Data::Models.bind_model(model: model) }
 client = Legion::Extensions::Dataset::Client.new
 ```
 
@@ -68,7 +75,7 @@ client.sample_from_traces(dataset_name: 'recent-traces', sample_size: 20, strate
 
 Evaluators implement `evaluate(input:, output:, expected:)`; existing optional evaluator names are recorded in the experiment configuration. Strategies are `recent`, `random`, `error_biased` and `stratified`; filters are `span_kind`, `status` and `time_range` in seconds.
 
-The optional `traces` relation belongs to the application's existing trace producer. Dataset never creates or changes it. Sampling requires its supported `span_kind` and `input` string columns, `status` string column and `created_at` datetime column in the active shared store. Normal explicit extension data build loads the read-only Trace model only when that relation is compatible. For a provisioned process loading models separately, load the actual `data/optional_models` directory through the same Data SDK after the source is provisioned and validated. An absent, incompatible or unloaded trace source returns `error: 'trace_source_unavailable'`.
+The optional `traces` relation belongs to the application's existing trace producer. Dataset never creates or changes it. Sampling requires its supported `span_kind` and `input` string columns, `status` string column and `created_at` datetime column in the active shared store. Normal explicit extension data build loads the read-only Trace model only when that relation is compatible. For a provisioned process loading models separately, require `legion/extensions/dataset/data/optional_models/trace` and pass the actual `Legion::Extensions::Dataset::Data::Model::Trace` class to `Legion::Data::Models.bind_model(model:)` after the source is provisioned and validated. An absent, incompatible or unloaded trace source returns `error: 'trace_source_unavailable'`.
 
 The extension retains its local-only subscription policy and generates no fleet subscriptions. Existing HTTP/tool discovery and exposure remain governed by the host's native configuration; no operations or permissions are added. Experiment callables and file paths retain their existing caller-local semantics.
 

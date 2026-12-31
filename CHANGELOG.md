@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.8] - 2026-12-31
+
+### Changed
+- Require owned model files normally and bind each actual named model through the native Data API, including the optional trace model.
+- Require `legion-data` 1.11.26 for its native per-model binding primitive.
+
 ## [0.2.7] - 2026-12-31
 
 ### Changed

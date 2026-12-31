@@ -30,7 +30,7 @@ RSpec.describe Legion::Extensions::Dataset::Runners::Dataset do
   describe 'native storage ownership' do
     it 'does not migrate, load or rebind models during client construction' do
       expect(Legion::Data::Migration).not_to receive(:migrate_extension)
-      expect(Legion::Data::Models).not_to receive(:load_extension)
+      expect(Legion::Data::Models).not_to receive(:bind_model)
       expect(Legion::Extensions::Dataset::Client.new).to be_a(Legion::Extensions::Dataset::Client)
     end
 
