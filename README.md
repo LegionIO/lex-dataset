@@ -92,7 +92,7 @@ The native LLM helper receives the selected model, row-output schema and caller 
 
 ## Development
 
-The development SQLite dependency builds its native extension for the selected Ruby, avoiding incompatible prebuilt preview binaries. The guarded development dependency uses the normal sibling Data checkout when present. Published dependency qualification and CI still require the stated released Data version.
+The development SQLite dependency builds its native extension for the selected Ruby, avoiding incompatible prebuilt preview binaries. Development and CI resolve the declared Data dependency from RubyGems.
 
 ```bash
 bundle install
