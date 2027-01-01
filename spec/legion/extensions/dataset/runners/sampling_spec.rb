@@ -3,16 +3,10 @@
 require 'spec_helper'
 
 RSpec.describe Legion::Extensions::Dataset::Runners::Sampling do
-  let(:host) do
-    obj = Object.new
-    obj.extend(described_class)
-    obj.extend(Legion::Extensions::Dataset::Runners::Dataset)
-    obj.instance_variable_set(:@db, DB)
-    obj
-  end
+  let(:host) { Legion::Extensions::Dataset::Client.new }
 
   before do
-    DB.create_table?(:traces) do
+    Legion::Data.connection.create_table?(:traces) do
       primary_key :id
       String :span_kind
       String :input, text: true
@@ -21,19 +15,39 @@ RSpec.describe Legion::Extensions::Dataset::Runners::Sampling do
       DateTime :created_at
       String :metadata, text: true
     end
-    DB[:traces].delete
+    Legion::Extensions::Dataset::Data.build
+    Legion::Extensions::Dataset::Data::Model::Trace.dataset.delete
   end
+
+  after { Legion::Data.connection.drop_table?(:traces) }
 
   describe '#sample_from_traces' do
     before do
       5.times do |i|
-        DB[:traces].insert(span_kind: 'LLM', input: "prompt #{i}", output: "response #{i}",
-                           status: 'ok', created_at: Time.now.utc - (i * 60))
+        Legion::Extensions::Dataset::Data::Model::Trace.dataset.insert(span_kind: 'LLM', input: "prompt #{i}", output: "response #{i}",
+                                                                       status: 'ok', created_at: Time.now.utc - (i * 60))
       end
       3.times do |i|
-        DB[:traces].insert(span_kind: 'TOOL', input: "tool_input #{i}", output: "tool_output #{i}",
-                           status: 'error', created_at: Time.now.utc - (i * 60))
+        Legion::Extensions::Dataset::Data::Model::Trace.dataset.insert(span_kind: 'TOOL', input: "tool_input #{i}", output: "tool_output #{i}",
+                                                                       status: 'error', created_at: Time.now.utc - (i * 60))
       end
+    end
+
+    it 'reports an absent optional source without creating a replacement table' do
+      Legion::Data.connection.drop_table(:traces)
+      expect(host.sample_from_traces(dataset_name: 'missing')).to eq(error: 'trace_source_unavailable')
+      expect(Legion::Data.connection.table_exists?(:traces)).to be false
+    end
+
+    it 'reports an incompatible optional source without changing it' do
+      Legion::Data.connection.drop_table(:traces)
+      Legion::Data.connection.create_table(:traces) do
+        primary_key :id
+        Integer :span_kind
+      end
+      expect(host.sample_from_traces(dataset_name: 'incompatible')).to eq(error: 'trace_source_unavailable')
+      expect(Legion::Data.connection.schema(:traces).map(&:first)).to eq(%i[id span_kind])
+      Legion::Data.connection.drop_table(:traces)
     end
 
     it 'creates a dataset from recent traces' do

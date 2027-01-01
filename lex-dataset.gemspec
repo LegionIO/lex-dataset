@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'lib/legion/extensions/dataset/version'
+require File.expand_path('lib/legion/extensions/dataset/version', __dir__)
 
 Gem::Specification.new do |spec|
   spec.name          = 'lex-dataset'
@@ -19,9 +19,10 @@ Gem::Specification.new do |spec|
   spec.require_paths = ['lib']
   spec.metadata['rubygems_mfa_required'] = 'true'
 
+  spec.add_dependency 'csv',              '>= 3.3'
   spec.add_dependency 'legion-cache',     '>= 1.3.11'
   spec.add_dependency 'legion-crypt',     '>= 1.4.9'
-  spec.add_dependency 'legion-data',      '>= 1.4.17'
+  spec.add_dependency 'legion-data',      '>= 1.11.26'
   spec.add_dependency 'legion-json',      '>= 1.2.1'
   spec.add_dependency 'legion-logging',   '>= 1.3.2'
   spec.add_dependency 'legion-settings',  '>= 1.3.14'

@@ -8,6 +8,12 @@ RSpec.describe Legion::Extensions::Dataset::Helpers::ImportExport do
   after { FileUtils.rm_rf(tmpdir) }
 
   describe '.import_json and .export_json' do
+    it 'rejects an object instead of silently returning an empty dataset' do
+      path = File.join(tmpdir, 'object.json')
+      File.write(path, Legion::JSON.dump({ input: 'x' }))
+      expect { described_class.import_json(path) }.to raise_error(ArgumentError, /array of rows/)
+    end
+
     it 'round-trips data' do
       rows = [{ input: 'hello', expected_output: 'world' }]
       path = File.join(tmpdir, 'test.json')
